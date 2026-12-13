@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101522">
+  <title>Starbound — A Tiny Space Game</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #101522;
+      color: #f5f7ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: start center;
+      padding: 24px;
+      background:
+        radial-gradient(ellipse at 50% 100%, #26345d 0, transparent 55%),
+        #101522;
+    }
+
+    .app-shell {
+      width: min(100%, 900px);
+      display: grid;
+      gap: 16px;
+    }
+
+    .game {
+      overflow: hidden;
+      border: 1px solid #ffffff24;
+      border-radius: 20px;
+      background: #151c2d;
+      box-shadow: 0 24px 80px #0008;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 16px 22px;
+      color: #bec8e3;
+      font-size: 0.9rem;
+    }
+
+    .brand {
+      color: #fff;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .source-button {
+      padding: 8px 14px;
+      border: 1px solid #69e2ee66;
+      background: #69e2ee18;
+      color: #dffcff;
+      font-size: 0.82rem;
+    }
+
+    .source-button:hover {
+      background: #69e2ee28;
+    }
+
+    .score {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stage {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: #10182b;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .title-screen,
+    .game-over {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      padding: 24px;
+      text-align: center;
+      background: linear-gradient(180deg, #0d1426a8, #0d1426e8);
+    }
+
+    .title-screen h1,
+    .game-over h2 {
+      margin: 0;
+      text-shadow: 0 5px 30px #57d9ff70;
+    }
+
+    .title-screen h1 {
+      font-size: clamp(2.7rem, 9vw, 5.5rem);
+      letter-spacing: 0.12em;
+      line-height: 1;
+    }
+
+    .tagline {
+      margin: 16px 0 28px;
+      color: #c5d0ec;
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 13px 34px;
+      background: #69e2ee;
+      color: #101522;
+      font: inherit;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 140ms ease, background 140ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      background: #9af4fa;
+    }
+
+    button:focus-visible {
+      outline: 3px solid #fff;
+      outline-offset: 4px;
+    }
+
+    .instructions,
+    .game-over p {
+      margin: 18px 0 0;
+      color: #c5d0ec;
+      font-size: 0.9rem;
+    }
+
+    .title-screen[hidden],
+    .game-over[hidden] {
+      display: none;
+    }
+
+    .source-panel {
+      overflow: hidden;
+      border: 1px solid #ffffff24;
+      border-radius: 16px;
+      background: #0b1020;
+      box-shadow: 0 24px 80px #0008;
+    }
+
+    .source-panel[hidden] {
+      display: none;
+    }
+
+    .source-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 16px;
+      border-bottom: 1px solid #ffffff18;
+    }
+
+    .source-header h2 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .source-code {
+      max-height: 520px;
+      margin: 0;
+      overflow: auto;
+      padding: 18px;
+      color: #dce9ff;
+      font: 0.85rem/1.55 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      white-space: pre;
+      tab-size: 2;
+    }
+
+    @media (max-width: 520px) {
+      body {
+        padding: 12px;
+      }
+
+      .topbar {
+        padding: 12px 14px;
+        font-size: 0.8rem;
+      }
+
+      .instructions {
+        margin-top: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <main class="game" aria-label="Starbound video game">
+      <header class="topbar">
+        <span class="brand">Starbound</span>
+        <div class="topbar-actions">
+          <span class="score" id="score" aria-live="polite">Score: 0</span>
+          <button class="source-button" id="sourceButton" type="button" aria-expanded="false" aria-controls="sourcePanel">
+            View code
+          </button>
+        </div>
+      </header>
+      <section class="stage" aria-label="Game area">
+        <canvas id="gameCanvas" width="960" height="540" aria-label="Dodge the falling asteroids"></canvas>
+        <div class="title-screen" id="titleScreen">
+          <h1>Recreate the Suspect</h1>
+          <p class="tagline">A sketch artist game</p>
+          <button id="playButton" type="button">Play</button>
+          <p class="instructions">Move with ← → or A / D. Dodge the asteroids!</p>
+        </div>
+        <div class="game-over" id="gameOver" role="dialog" aria-labelledby="gameOverTitle" hidden>
+          <h2 id="gameOverTitle">Game over</h2>
+          <p id="finalScore"></p>
+          <button id="restartButton" type="button">Play again</button>
+        </div>
+      </section>
+    </main>
+
+    <section class="source-panel" id="sourcePanel" aria-labelledby="sourceTitle" hidden>
+      <header class="source-header">
+        <h2 id="sourceTitle">index.html</h2>
+        <button class="source-button" id="closeSourceButton" type="button">Close</button>
+      </header>
+      <pre class="source-code"><code id="sourceCode">Loading source...</code></pre>
+    </section>
+  </div>
+
+  <script>
+    const canvas = document.querySelector("#gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const titleScreen = document.querySelector("#titleScreen");
+    const gameOverScreen = document.querySelector("#gameOver");
+    const scoreLabel = document.querySelector("#score");
+    const finalScore = document.querySelector("#finalScore");
+    const keys = new Set();
+    const stars = Array.from({ length: 90 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      size: Math.random() * 2 + 1,
+      speed: Math.random() * 18 + 8
+    }));
+
+    const player = { x: canvas.width / 2, y: canvas.height - 65, width: 42, height: 38, speed: 360 };
+    let asteroids = [];
+    let score = 0;
+    let spawnTimer = 0;
+    let previousTime = 0;
+    let playing = false;
+    let animationId;
+
+    function drawBackground(delta) {
+      ctx.fillStyle = "#10182b";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#dce9ff";
+      for (const star of stars) {
+        star.y += star.speed * delta;
+        if (star.y > canvas.height) {
+          star.y = 0;
+          star.x = Math.random() * canvas.width;
+        }
+        ctx.globalAlpha = 0.45 + star.size / 4;
+        ctx.fillRect(star.x, star.y, star.size, star.size);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawPlayer() {
+      ctx.fillStyle = "#69e2ee";
+      ctx.beginPath();
+      ctx.moveTo(player.x, player.y - player.height / 2);
+      ctx.lineTo(player.x - player.width / 2, player.y + player.height / 2);
+      ctx.lineTo(player.x + player.width / 2, player.y + player.height / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(player.x, player.y + 3, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function overlapsPlayer(asteroid) {
+      const nearestX = Math.max(player.x - player.width / 2, Math.min(asteroid.x, player.x + player.width / 2));
+      const nearestY = Math.max(player.y - player.height / 2, Math.min(asteroid.y, player.y + player.height / 2));
+      const dx = asteroid.x - nearestX;
+      const dy = asteroid.y - nearestY;
+      return dx * dx + dy * dy < asteroid.radius * asteroid.radius;
+    }
+
+    function finishGame() {
+      playing = false;
+      finalScore.textContent = `You scored ${Math.floor(score)}.`;
+      gameOverScreen.hidden = false;
+      document.querySelector("#restartButton").focus();
+    }
+
+    function frame(time) {
+      if (!playing) return;
+      const delta = Math.min((time - previousTime) / 1000, 0.05);
+      previousTime = time;
+      score += delta * 10;
+      scoreLabel.textContent = `Score: ${Math.floor(score)}`;
+
+      if (keys.has("ArrowLeft") || keys.has("a")) player.x -= player.speed * delta;
+      if (keys.has("ArrowRight") || keys.has("d")) player.x += player.speed * delta;
+      player.x = Math.max(player.width / 2, Math.min(canvas.width - player.width / 2, player.x));
+
+      spawnTimer += delta;
+      if (spawnTimer > 0.65) {
+        spawnTimer = 0;
+        const radius = 14 + Math.random() * 19;
+        asteroids.push({
+          x: radius + Math.random() * (canvas.width - radius * 2),
+          y: -radius,
+          radius,
+          speed: 150 + Math.random() * 110 + score * 1.5
+        });
+      }
+
+      asteroids = asteroids.filter((asteroid) => {
+        asteroid.y += asteroid.speed * delta;
+        return asteroid.y - asteroid.radius < canvas.height;
+      });
+
+      drawBackground(delta);
+      for (const asteroid of asteroids) {
+        ctx.fillStyle = "#ff9478";
+        ctx.beginPath();
+        ctx.arc(asteroid.x, asteroid.y, asteroid.radius, 0, Math.PI * 2);
+        ctx.fill();
+        if (overlapsPlayer(asteroid)) {
+          finishGame();
+          return;
+        }
+      }
+      drawPlayer();
+      animationId = requestAnimationFrame(frame);
+    }
+
+    function startGame() {
+      cancelAnimationFrame(animationId);
+      titleScreen.hidden = true;
+      gameOverScreen.hidden = true;
+      asteroids = [];
+      score = 0;
+      spawnTimer = 0;
+      player.x = canvas.width / 2;
+      scoreLabel.textContent = "Score: 0";
+      playing = true;
+      previousTime = performance.now();
+      animationId = requestAnimationFrame(frame);
+    }
+
+    document.querySelector("#playButton").addEventListener("click", startGame);
+    document.querySelector("#restartButton").addEventListener("click", startGame);
+    window.addEventListener("keydown", (event) => {
+      if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
+      keys.add(event.key.toLowerCase());
+    });
+    window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
+    window.addEventListener("blur", () => keys.clear());
+
+    const sourcePanel = document.querySelector("#sourcePanel");
+    const sourceButton = document.querySelector("#sourceButton");
+    const closeSourceButton = document.querySelector("#closeSourceButton");
+    const sourceCode = document.querySelector("#sourceCode");
+    let sourceLoaded = false;
+
+    async function showSource() {
+      sourcePanel.hidden = false;
+      sourceButton.setAttribute("aria-expanded", "true");
+
+      if (sourceLoaded) {
+        sourcePanel.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+
+      try {
+        const response = await fetch(window.location.href);
+        if (!response.ok) throw new Error(`Unable to load source (${response.status})`);
+        sourceCode.textContent = await response.text();
+        sourceLoaded = true;
+      } catch (error) {
+        sourceCode.textContent = `The source is available in index.html.\n${error.message}`;
+      }
+
+      sourcePanel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function closeSource() {
+      sourcePanel.hidden = true;
+      sourceButton.setAttribute("aria-expanded", "false");
+      sourceButton.focus();
+    }
+
+    sourceButton.addEventListener("click", showSource);
+    closeSourceButton.addEventListener("click", closeSource);
+
+    drawBackground(0);
+    drawPlayer();
+  </script>
+</body>
+</html>
